@@ -1,0 +1,33 @@
+{
+  "name": "TrackTFL",
+  "short_name": "TrackTFL",
+  "description": "Real-time crowdsourced TfL alerts. Know about inspectors before you board.",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0f1520",
+  "theme_color": "#0f1520",
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "categories": ["travel", "utilities"],
+  "shortcuts": [
+    {
+      "name": "Report Inspector",
+      "short_name": "Inspector",
+      "url": "/?report=inspector",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }]
+    }
+  ]
+}

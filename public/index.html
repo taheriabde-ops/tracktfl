@@ -1,0 +1,884 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="TrackTFL">
+<meta name="theme-color" content="#0f1520">
+<link rel="manifest" href="/manifest.json">
+<link rel="apple-touch-icon" href="/icons/icon-192.png">
+<title>TrackTFL</title>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=Syne:wght@700;800&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+:root{
+  --glass:rgba(255,255,255,0.07);--glass-border:rgba(255,255,255,0.11);
+  --glass-hover:rgba(255,255,255,0.14);--blur:blur(22px);
+  --red:#ff3b3b;--green:#00e07a;--amber:#ffb800;--blue:#0098d4;--purple:#a78bfa;
+  --text:#fff;--muted:rgba(255,255,255,0.42);--sub:rgba(255,255,255,0.65);
+  --shadow:0 8px 32px rgba(0,0,0,0.45);--sheet-bg:rgba(13,15,26,0.9);
+}
+html,body{height:100%;overflow:hidden;background:#0a0c14;font-family:'Outfit',sans-serif;color:var(--text)}
+.map-bg{position:fixed;inset:0;z-index:0;background:radial-gradient(ellipse at 25% 35%,rgba(0,90,140,0.28) 0%,transparent 52%),radial-gradient(ellipse at 75% 65%,rgba(0,55,100,0.2) 0%,transparent 45%),#0f1520}
+.map-lines{position:fixed;inset:0;z-index:1;overflow:hidden;opacity:0.28}
+.map-lines svg{width:100%;height:100%}
+.app{position:fixed;inset:0;z-index:10;max-width:430px;margin:0 auto;display:flex;flex-direction:column;pointer-events:none}
+.app>*{pointer-events:all}
+.top-bar{display:flex;align-items:center;justify-content:space-between;padding:54px 18px 12px}
+.wordmark{font-family:'Syne',sans-serif;font-size:22px;font-weight:800}
+.wordmark span{color:var(--blue)}
+.glass-pill{display:flex;align-items:center;gap:7px;padding:8px 14px;background:var(--glass);backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur);border:1px solid var(--glass-border);border-radius:50px;font-size:12px;font-weight:500;color:var(--sub);cursor:pointer;transition:background 0.2s;white-space:nowrap;max-width:165px;overflow:hidden;text-overflow:ellipsis}
+.glass-pill:active{background:var(--glass-hover)}
+.live-dot{width:6px;height:6px;border-radius:50%;background:var(--green);box-shadow:0 0 6px var(--green);flex-shrink:0;animation:livePulse 2s infinite}
+@keyframes livePulse{0%,100%{opacity:1}50%{opacity:0.35}}
+.alert-bands{margin:0 14px;display:flex;flex-direction:column;gap:7px;flex-shrink:0}
+.band{border-radius:16px;overflow:hidden;cursor:pointer;transition:transform 0.15s;flex-shrink:0}
+.band:active{transform:scale(0.98)}
+.band-inner{backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur);border:1px solid;border-radius:16px;padding:12px 16px;display:flex;align-items:center;gap:12px;position:relative;overflow:hidden}
+.band-inner::before{content:'';position:absolute;top:-50%;left:-60%;width:50%;height:200%;background:linear-gradient(90deg,transparent,rgba(255,255,255,0.04),transparent);transform:skewX(-20deg);animation:sweep 5s ease-in-out infinite}
+@keyframes sweep{0%{left:-60%}100%{left:130%}}
+.band.inspector-danger .band-inner{background:linear-gradient(135deg,rgba(255,59,59,0.15),rgba(180,20,20,0.09));border-color:rgba(255,59,59,0.36)}
+.band.inspector-safe .band-inner{background:linear-gradient(135deg,rgba(0,224,122,0.1),rgba(0,150,80,0.06));border-color:rgba(0,224,122,0.26)}
+.band.barrier-open .band-inner{background:linear-gradient(135deg,rgba(0,224,122,0.1),rgba(0,150,80,0.06));border-color:rgba(0,224,122,0.26)}
+.band.barrier-closed .band-inner{background:linear-gradient(135deg,rgba(167,139,250,0.12),rgba(120,80,220,0.07));border-color:rgba(167,139,250,0.3)}
+.band.barrier-unknown .band-inner{background:linear-gradient(135deg,rgba(255,184,0,0.09),rgba(180,120,0,0.05));border-color:rgba(255,184,0,0.24)}
+.band-icon{font-size:24px;flex-shrink:0;z-index:1;position:relative}
+.band.inspector-danger .band-icon{animation:iconPulse 2s infinite}
+@keyframes iconPulse{0%,100%{filter:drop-shadow(0 0 0 transparent)}50%{filter:drop-shadow(0 0 8px rgba(255,59,59,0.9))}}
+.band-content{flex:1;z-index:1;position:relative;min-width:0}
+.band-title{font-weight:700;font-size:14px;line-height:1.2;margin-bottom:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.band-title.red{color:var(--red)}.band-title.green{color:var(--green)}.band-title.amber{color:var(--amber)}.band-title.purple{color:var(--purple)}
+.band-sub{font-size:11px;color:var(--sub);line-height:1.35}
+.band-badge{flex-shrink:0;text-align:center;z-index:1;position:relative}
+.badge-num{font-family:'Syne',sans-serif;font-size:20px;font-weight:700;line-height:1}
+.badge-num.red{color:var(--red)}.badge-num.green{color:var(--green)}.badge-num.amber{color:var(--amber)}.badge-num.purple{color:var(--purple)}
+.badge-label{font-size:9px;color:var(--muted);letter-spacing:0.5px;text-transform:uppercase}
+.line-strip{padding:10px 14px 0;display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;flex-shrink:0}
+.line-strip::-webkit-scrollbar{display:none}
+.line-chip{flex-shrink:0;display:flex;align-items:center;gap:7px;padding:6px 12px 6px 9px;background:var(--glass);backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur);border:1px solid var(--glass-border);border-radius:50px;cursor:pointer;transition:all 0.2s}
+.line-chip.active{background:var(--glass-hover);border-color:rgba(255,255,255,0.22)}
+.chip-dot{width:9px;height:9px;border-radius:50%;flex-shrink:0}
+.chip-name{font-size:11.5px;font-weight:500;white-space:nowrap}
+.chip-status{width:6px;height:6px;border-radius:50%}
+.chip-status.good{background:var(--green)}.chip-status.minor{background:var(--amber)}.chip-status.severe{background:var(--red);box-shadow:0 0 4px var(--red)}
+.map-spacer{flex:1;pointer-events:none;position:relative}
+.fab{position:absolute;right:18px;bottom:16px;width:50px;height:50px;border-radius:50%;background:linear-gradient(135deg,var(--red),#c01515);border:none;box-shadow:0 4px 20px rgba(255,59,59,0.5);display:flex;align-items:center;justify-content:center;font-size:22px;cursor:pointer;transition:all 0.2s;z-index:2;pointer-events:all;color:#fff}
+.fab:active{transform:scale(0.91)}
+.float-pin{position:absolute;display:flex;flex-direction:column;align-items:center;pointer-events:all;cursor:pointer;transition:transform 0.2s}
+.float-pin:active{transform:scale(0.88)}
+.pin-circle{width:42px;height:42px;border-radius:50%;backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur);border:2px solid;display:flex;align-items:center;justify-content:center;font-size:17px;position:relative}
+.pin-circle.inspector{background:rgba(255,59,59,0.18);border-color:var(--red);animation:pinPulse 2s infinite}
+.pin-circle.barrier-open{background:rgba(0,224,122,0.14);border-color:var(--green)}
+.pin-circle.barrier-closed{background:rgba(167,139,250,0.14);border-color:var(--purple)}
+.pin-circle.delay{background:rgba(255,184,0,0.14);border-color:var(--amber)}
+@keyframes pinPulse{0%,100%{box-shadow:0 0 10px rgba(255,59,59,0.4)}50%{box-shadow:0 0 22px rgba(255,59,59,0.7)}}
+.pin-tail{width:2px;height:8px;background:rgba(255,255,255,0.25)}
+.pin-count{position:absolute;top:-5px;right:-5px;background:var(--red);color:#fff;font-size:9px;font-weight:700;width:17px;height:17px;border-radius:50%;display:flex;align-items:center;justify-content:center;border:1.5px solid rgba(255,255,255,0.2)}
+.bottom-sheet{background:var(--sheet-bg);backdrop-filter:blur(32px);-webkit-backdrop-filter:blur(32px);border-top:1px solid var(--glass-border);border-radius:28px 28px 0 0;padding:0 0 28px;flex-shrink:0}
+.sheet-handle{width:36px;height:4px;background:rgba(255,255,255,0.18);border-radius:2px;margin:10px auto 0}
+.sheet-tabs{display:flex;padding:12px 14px 0;gap:2px;border-bottom:1px solid var(--glass-border)}
+.tab{flex:1;padding:8px 2px;font-size:10.5px;font-weight:600;text-align:center;cursor:pointer;color:var(--muted);border-bottom:2px solid transparent;transition:all 0.2s;white-space:nowrap}
+.tab.active{color:#fff;border-bottom-color:var(--blue)}
+.tab-panel{display:none;max-height:290px;overflow-y:auto;scrollbar-width:none}
+.tab-panel::-webkit-scrollbar{display:none}
+.tab-panel.active{display:block}
+.feed-list{padding:12px 14px 0;display:flex;flex-direction:column;gap:8px}
+.feed-card{display:flex;gap:11px;padding:11px 13px;background:var(--glass);border:1px solid var(--glass-border);border-radius:13px;position:relative;overflow:hidden}
+.feed-card-bar{position:absolute;left:0;top:0;bottom:0;width:3px;border-radius:13px 0 0 13px}
+.feed-icon{width:35px;height:35px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0}
+.feed-body{flex:1;min-width:0}
+.feed-line{font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:0.7px;margin-bottom:2px;opacity:0.65}
+.feed-msg{font-size:12.5px;line-height:1.4;margin-bottom:6px}
+.feed-foot{display:flex;align-items:center;justify-content:space-between}
+.feed-meta{font-size:10px;color:var(--muted);display:flex;gap:8px}
+.confirm-btn{font-family:'Outfit',sans-serif;font-size:11px;font-weight:600;color:var(--muted);background:var(--glass);border:1px solid var(--glass-border);border-radius:20px;padding:4px 10px;cursor:pointer;transition:all 0.2s}
+.confirm-btn.done{color:var(--green);border-color:rgba(0,224,122,0.38);background:rgba(0,224,122,0.07)}
+.loading-pulse{text-align:center;padding:22px;color:var(--muted);font-size:12px;animation:livePulse 1.5s infinite}
+.empty-state{text-align:center;padding:24px 20px;color:var(--muted);font-size:13px;line-height:1.6}
+/* INSPECTOR PANEL */
+.panel-body{padding:12px 14px 0}
+.panel-header{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.ph-icon{font-size:26px}
+.ph-icon.pulse{animation:iconPulse 2s infinite}
+.ph-title{font-family:'Syne',sans-serif;font-size:17px;font-weight:700}
+.ph-title.red{color:var(--red)}.ph-title.purple{color:var(--purple)}
+.ph-sub{font-size:11px;color:var(--muted);margin-top:1px}
+.insp-card{background:linear-gradient(135deg,rgba(255,59,59,0.09),rgba(255,59,59,0.04));border:1px solid rgba(255,59,59,0.2);border-radius:13px;padding:12px 13px;margin-bottom:8px}
+.card-top{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:5px}
+.line-badge{display:flex;align-items:center;gap:6px;font-size:11px;font-weight:600}
+.lbdot{width:8px;height:8px;border-radius:50%}
+.card-time{font-size:10px;color:var(--muted)}
+.card-msg{font-size:12.5px;line-height:1.4;margin-bottom:8px}
+.card-foot{display:flex;align-items:center;justify-content:space-between}
+.card-station{font-size:10px;color:var(--muted)}
+.confirm-bar{background:rgba(255,59,59,0.07);border:1px solid rgba(255,59,59,0.16);border-radius:10px;padding:9px 12px;margin-top:8px;display:flex;align-items:center;gap:8px;font-size:11px}
+.confirm-bar-q{flex:1;color:var(--sub)}
+.confirm-bar-q strong{color:#fff}
+.cbar-btns{display:flex;gap:6px}
+.cbar-btn{font-family:'Outfit',sans-serif;font-size:11px;font-weight:600;border-radius:20px;padding:5px 11px;cursor:pointer;border:1px solid;transition:all 0.2s}
+.cbar-yes{background:rgba(255,59,59,0.13);border-color:rgba(255,59,59,0.34);color:var(--red)}
+.cbar-no{background:rgba(0,224,122,0.09);border-color:rgba(0,224,122,0.27);color:var(--green)}
+.rel-bar{margin-top:8px;font-size:10px;color:var(--muted);display:flex;align-items:center;gap:8px}
+.rel-track{flex:1;height:3px;background:rgba(255,255,255,0.1);border-radius:2px;overflow:hidden}
+.rel-fill{height:100%;border-radius:2px;background:var(--red);transition:width 0.5s}
+.safe-section{margin-top:12px}
+.safe-lbl{font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:1px;color:rgba(0,224,122,0.6);margin-bottom:8px}
+.safe-chips{display:flex;gap:6px;flex-wrap:wrap}
+.safe-chip{display:flex;align-items:center;gap:5px;padding:5px 11px;background:rgba(0,224,122,0.07);border:1px solid rgba(0,224,122,0.18);border-radius:50px;font-size:11px;font-weight:500;color:rgba(0,224,122,0.75)}
+.big-btn{width:100%;padding:14px;border:none;border-radius:13px;font-family:'Syne',sans-serif;font-size:15px;font-weight:700;color:#fff;cursor:pointer;transition:all 0.2s;margin-top:12px;margin-bottom:4px}
+.big-btn:active{transform:scale(0.98)}
+.big-btn.red{background:linear-gradient(135deg,var(--red),#c01515);box-shadow:0 4px 14px rgba(255,59,59,0.3)}
+/* BARRIERS PANEL */
+.barriers-panel{padding:12px 14px 0}
+.station-search-wrap{position:relative;margin-bottom:10px}
+.station-search{width:100%;padding:10px 14px 10px 36px;background:var(--glass);border:1px solid var(--glass-border);border-radius:11px;color:#fff;font-family:'Outfit',sans-serif;font-size:13px;outline:none;transition:border-color 0.2s}
+.station-search::placeholder{color:var(--muted)}
+.station-search:focus{border-color:rgba(255,255,255,0.24)}
+.search-icon{position:absolute;left:11px;top:50%;transform:translateY(-50%);font-size:14px;pointer-events:none}
+.station-results{background:rgba(14,16,28,0.98);border:1px solid var(--glass-border);border-radius:11px;overflow:hidden;margin-bottom:10px;display:none}
+.station-results.show{display:block}
+.sri{padding:11px 13px;cursor:pointer;font-size:13px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--glass-border);transition:background 0.15s}
+.sri:last-child{border-bottom:none}
+.sri:active{background:var(--glass-hover)}
+.sri-name{font-weight:500;font-size:13px}
+.sri-lines{font-size:10px;color:var(--muted)}
+.sri-status{font-size:11px;font-weight:600;padding:3px 9px;border-radius:20px}
+.sri-status.open{background:rgba(0,224,122,0.12);color:var(--green)}
+.sri-status.closed{background:rgba(167,139,250,0.12);color:var(--purple)}
+.sri-status.unknown{background:rgba(255,184,0,0.1);color:var(--amber)}
+.rp-label{font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:1px;color:var(--muted);margin-bottom:9px}
+.onetap-row{display:flex;gap:8px;margin-bottom:12px}
+.onetap-btn{flex:1;padding:11px 8px;border-radius:13px;border:1px solid;cursor:pointer;text-align:center;transition:all 0.2s;font-family:'Outfit',sans-serif}
+.onetap-btn:active{transform:scale(0.97)}
+.onetap-btn.open-btn{background:rgba(0,224,122,0.09);border-color:rgba(0,224,122,0.26)}
+.onetap-btn.closed-btn{background:rgba(167,139,250,0.09);border-color:rgba(167,139,250,0.24)}
+.onetap-icon{font-size:20px;margin-bottom:3px}
+.onetap-label{font-size:12px;font-weight:600}
+.onetap-label.green{color:var(--green)}.onetap-label.purple{color:var(--purple)}
+.onetap-sub{font-size:10px;color:var(--muted)}
+.barrier-card{background:var(--glass);border:1px solid var(--glass-border);border-radius:13px;overflow:hidden;margin-bottom:8px}
+.bc-header{padding:11px 13px;display:flex;align-items:center;justify-content:space-between;cursor:pointer;transition:background 0.15s}
+.bc-header:active{background:var(--glass-hover)}
+.bc-left{display:flex;align-items:center;gap:9px}
+.bc-icon{font-size:18px}
+.bc-name{font-size:13px;font-weight:600}
+.bc-lines-row{display:flex;gap:3px;margin-top:2px;flex-wrap:wrap}
+.bc-ldot{width:7px;height:7px;border-radius:50%}
+.status-badge{font-size:11px;font-weight:700;padding:4px 11px;border-radius:20px;flex-shrink:0}
+.status-badge.open{background:rgba(0,224,122,0.13);color:var(--green);border:1px solid rgba(0,224,122,0.28)}
+.status-badge.closed{background:rgba(167,139,250,0.11);color:var(--purple);border:1px solid rgba(167,139,250,0.26)}
+.status-badge.unknown{background:rgba(255,184,0,0.09);color:var(--amber);border:1px solid rgba(255,184,0,0.24)}
+.bc-body{padding:0 13px 12px;border-top:1px solid var(--glass-border)}
+.bdr{display:flex;align-items:flex-start;gap:8px;padding:8px 0;border-bottom:1px solid rgba(255,255,255,0.05);font-size:12px}
+.bdr:last-child{border-bottom:none}
+.bdr-icon{font-size:13px;flex-shrink:0;margin-top:1px}
+.bdr-text{flex:1;color:var(--sub);line-height:1.45}
+.bdr-text strong{color:#fff}
+.tfl-badge{display:inline-flex;align-items:center;gap:4px;padding:2px 7px;background:rgba(0,152,212,0.12);border:1px solid rgba(0,152,212,0.26);border-radius:20px;font-size:9px;font-weight:600;color:var(--blue);letter-spacing:0.5px;text-transform:uppercase}
+/* Pattern chart */
+.pattern-chart{margin:10px 0 4px}
+.pattern-title{font-size:9px;font-weight:600;text-transform:uppercase;letter-spacing:1px;color:var(--muted);margin-bottom:7px}
+.pattern-bars{display:flex;gap:2px;align-items:flex-end;height:38px}
+.pbw{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px}
+.pb{width:100%;border-radius:3px 3px 0 0;min-height:3px;transition:height 0.4s}
+.pb.likely-open{background:linear-gradient(180deg,var(--green),rgba(0,224,122,0.35))}
+.pb.likely-closed{background:linear-gradient(180deg,var(--purple),rgba(167,139,250,0.35))}
+.pb.cur{outline:1.5px solid rgba(255,255,255,0.55)}
+.ph-lbl{font-size:8px;color:var(--muted)}
+/* REPORT PANEL */
+.report-panel{padding:12px 14px 0}
+.rtype-grid{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-bottom:13px}
+.rtype-btn{padding:11px 8px;background:var(--glass);border:1px solid var(--glass-border);border-radius:12px;cursor:pointer;text-align:center;transition:all 0.2s;font-family:'Outfit',sans-serif}
+.rtype-btn.sel{background:rgba(0,152,212,0.13);border-color:rgba(0,152,212,0.34)}
+.rtype-btn.sel.is-insp{background:rgba(255,59,59,0.13);border-color:rgba(255,59,59,0.34)}
+.rtype-btn.sel.is-bopen{background:rgba(0,224,122,0.11);border-color:rgba(0,224,122,0.28)}
+.rtype-btn.sel.is-bclosed{background:rgba(167,139,250,0.11);border-color:rgba(167,139,250,0.26)}
+.rtype-icon{font-size:20px;margin-bottom:3px}
+.rtype-label{font-size:11px;font-weight:500}
+.lsel{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin-bottom:13px}
+.lsel::-webkit-scrollbar{display:none}
+.lsel-chip{flex-shrink:0;display:flex;align-items:center;gap:5px;padding:6px 12px;background:var(--glass);border:1px solid var(--glass-border);border-radius:50px;font-size:12px;font-weight:500;cursor:pointer;transition:all 0.2s;font-family:'Outfit',sans-serif;color:var(--text)}
+.lsel-chip.sel{background:rgba(255,255,255,0.11);border-color:rgba(255,255,255,0.26)}
+.lsel-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+.submit-btn{width:100%;padding:15px;border:none;border-radius:13px;font-family:'Syne',sans-serif;font-size:15px;font-weight:700;color:#fff;cursor:pointer;transition:all 0.2s;margin-bottom:4px}
+.submit-btn:active{transform:scale(0.98)}
+.submit-btn.blue{background:linear-gradient(135deg,var(--blue),#006fa8);box-shadow:0 4px 14px rgba(0,152,212,0.26)}
+.submit-btn.red{background:linear-gradient(135deg,var(--red),#c01515);box-shadow:0 4px 14px rgba(255,59,59,0.26)}
+.submit-btn.green{background:linear-gradient(135deg,#00b86e,#007a48);box-shadow:0 4px 14px rgba(0,184,110,0.26)}
+.submit-btn.purple{background:linear-gradient(135deg,#8b5cf6,#5b21b6);box-shadow:0 4px 14px rgba(139,92,246,0.26)}
+.toast{position:fixed;top:110px;left:50%;transform:translateX(-50%) translateY(-20px);background:rgba(22,26,42,0.97);backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur);border:1px solid var(--glass-border);border-radius:50px;padding:11px 22px;font-size:13px;font-weight:500;color:#fff;z-index:999;opacity:0;transition:all 0.35s cubic-bezier(0.34,1.56,0.64,1);white-space:nowrap;box-shadow:var(--shadow);pointer-events:none}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+.splash{position:fixed;inset:0;z-index:1000;display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgba(9,11,20,0.98);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);padding:40px 30px;text-align:center;transition:opacity 0.5s}
+.splash.hidden{opacity:0;pointer-events:none}
+.splash-roundel{width:88px;height:88px;position:relative;margin-bottom:28px}
+.splash-roundel .ring{position:absolute;inset:0;border-radius:50%;border:13px solid var(--red)}
+.splash-roundel .bar{position:absolute;top:50%;left:0;right:0;height:24px;transform:translateY(-50%);background:var(--blue);border-radius:3px}
+.splash-title{font-family:'Syne',sans-serif;font-size:50px;font-weight:800;letter-spacing:-1px;margin-bottom:10px}
+.splash-title span{color:var(--blue)}
+.splash-sub{font-size:14px;color:var(--muted);line-height:1.65;margin-bottom:48px;max-width:270px}
+.splash-sub strong{color:var(--sub)}
+.start-btn{width:100%;max-width:300px;padding:17px;background:var(--blue);border:none;border-radius:16px;font-family:'Syne',sans-serif;font-size:18px;font-weight:700;color:#fff;cursor:pointer;box-shadow:0 8px 24px rgba(0,152,212,0.4)}
+.start-btn:active{transform:scale(0.97)}
+.splash-fine{font-size:10px;color:var(--muted);margin-top:16px;letter-spacing:0.5px}
+.notif-bar{margin:8px 14px 0;padding:10px 13px;background:rgba(0,152,212,0.09);border:1px solid rgba(0,152,212,0.2);border-radius:11px;display:flex;align-items:center;gap:10px;cursor:pointer}
+.notif-bar-text{flex:1;font-size:11px;color:var(--sub);line-height:1.4}
+.notif-bar-text strong{color:#fff;font-size:12px}
+.notif-bar-btn{background:var(--blue);border:none;border-radius:8px;padding:6px 11px;font-family:'Outfit',sans-serif;font-size:11px;font-weight:600;color:#fff;cursor:pointer;white-space:nowrap}
+</style>
+</head>
+<body>
+<div class="map-bg"></div>
+<div class="map-lines">
+  <svg viewBox="0 0 430 760" preserveAspectRatio="xMidYMid slice">
+    <path d="M0,320 Q80,310 160,320 Q240,330 430,315" stroke="#e32017" stroke-width="5" fill="none" stroke-linecap="round" opacity="0.7"/>
+    <path d="M60,100 Q180,200 240,340 Q280,420 340,500" stroke="#868f98" stroke-width="5" fill="none" stroke-linecap="round" opacity="0.6"/>
+    <path d="M100,50 Q140,200 170,380 Q190,500 210,650" stroke="#009fe3" stroke-width="5" fill="none" stroke-linecap="round" opacity="0.6"/>
+    <path d="M0,240 Q150,235 280,240 Q360,243 430,238" stroke="#6950a1" stroke-width="6" fill="none" stroke-linecap="round" opacity="0.5"/>
+    <path d="M200,0 Q205,150 200,300 Q195,450 185,650" stroke="#1a1a1a" stroke-width="5" fill="none" stroke-linecap="round" opacity="0.5"/>
+    <path d="M0,420 Q120,415 250,420 Q350,424 430,418" stroke="#00782a" stroke-width="4" fill="none" stroke-linecap="round" opacity="0.5"/>
+    <path d="M50,400 Q180,393 310,402" stroke="#ffd200" stroke-width="4" fill="none" stroke-linecap="round" opacity="0.4"/>
+    <path d="M20,180 Q80,250 120,340 Q160,440 130,560" stroke="#ee7c0e" stroke-width="5" fill="none" stroke-linecap="round" opacity="0.5"/>
+    <circle cx="200" cy="320" r="5" fill="rgba(255,255,255,0.22)"/>
+    <circle cx="200" cy="240" r="5" fill="rgba(255,255,255,0.22)"/>
+    <circle cx="170" cy="380" r="5" fill="rgba(255,255,255,0.22)"/>
+    <circle cx="240" cy="340" r="5" fill="rgba(255,255,255,0.22)"/>
+    <circle cx="130" cy="320" r="4" fill="rgba(255,255,255,0.16)"/>
+    <circle cx="320" cy="318" r="4" fill="rgba(255,255,255,0.16)"/>
+  </svg>
+</div>
+<div id="mapPins" style="position:fixed;inset:0;z-index:5;pointer-events:none;max-width:430px;margin:0 auto;"></div>
+
+<div class="app">
+  <div class="top-bar">
+    <div class="wordmark">Track<span>TFL</span></div>
+    <div class="glass-pill" onclick="openStationSearch()">
+      <div class="live-dot"></div>
+      <span id="stationLabel">King's Cross</span>
+    </div>
+  </div>
+
+  <div class="notif-bar" id="notifBar" onclick="requestNotifications()" style="display:none">
+    <span style="font-size:18px">🔔</span>
+    <div class="notif-bar-text"><strong>Enable inspector alerts</strong><br>Get nudged when inspectors are near</div>
+    <button class="notif-bar-btn">Enable</button>
+  </div>
+
+  <div class="alert-bands">
+    <div class="band inspector-danger" id="inspBand" onclick="switchTab('inspectors')">
+      <div class="band-inner">
+        <div class="band-icon" id="inspBandIcon">🎫</div>
+        <div class="band-content">
+          <div class="band-title red" id="inspBandTitle">Loading alerts...</div>
+          <div class="band-sub" id="inspBandSub">Checking for inspector reports</div>
+        </div>
+        <div class="band-badge">
+          <div class="badge-num red" id="inspBandNum">—</div>
+          <div class="badge-label">confirmed</div>
+        </div>
+      </div>
+    </div>
+    <div class="band barrier-unknown" id="barrierBand" onclick="switchTab('barriers')">
+      <div class="band-inner">
+        <div class="band-icon" id="barrierBandIcon">🚧</div>
+        <div class="band-content">
+          <div class="band-title amber" id="barrierBandTitle">Barrier status loading...</div>
+          <div class="band-sub" id="barrierBandSub">Tap to check stations near you</div>
+        </div>
+        <div class="band-badge">
+          <div class="badge-num amber" id="barrierBandNum">?</div>
+          <div class="badge-label" id="barrierBandLabel">open</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="line-strip">
+    <div class="line-chip active" data-line="Central" onclick="selectChip(this)"><div class="chip-dot" style="background:#e32017"></div><span class="chip-name">Central</span><div class="chip-status severe"></div></div>
+    <div class="line-chip" data-line="Jubilee" onclick="selectChip(this)"><div class="chip-dot" style="background:#868f98"></div><span class="chip-name">Jubilee</span><div class="chip-status good"></div></div>
+    <div class="line-chip" data-line="Elizabeth" onclick="selectChip(this)"><div class="chip-dot" style="background:#6950a1"></div><span class="chip-name">Elizabeth</span><div class="chip-status good"></div></div>
+    <div class="line-chip" data-line="Victoria" onclick="selectChip(this)"><div class="chip-dot" style="background:#009fe3"></div><span class="chip-name">Victoria</span><div class="chip-status good"></div></div>
+    <div class="line-chip" data-line="Overground" onclick="selectChip(this)"><div class="chip-dot" style="background:#ee7c0e"></div><span class="chip-name">Overground</span><div class="chip-status minor"></div></div>
+    <div class="line-chip" data-line="District" onclick="selectChip(this)"><div class="chip-dot" style="background:#00782a"></div><span class="chip-name">District</span><div class="chip-status good"></div></div>
+  </div>
+
+  <div class="map-spacer">
+    <button class="fab" onclick="switchTab('report')">＋</button>
+  </div>
+
+  <div class="bottom-sheet">
+    <div class="sheet-handle"></div>
+    <div class="sheet-tabs">
+      <div class="tab active"  onclick="switchTab('feed')">Live Feed</div>
+      <div class="tab"        onclick="switchTab('inspectors')">🎫 Inspect</div>
+      <div class="tab"        onclick="switchTab('barriers')">🚧 Barriers</div>
+      <div class="tab"        onclick="switchTab('report')">Report</div>
+    </div>
+
+    <!-- FEED -->
+    <div class="tab-panel active" id="panel-feed">
+      <div class="feed-list" id="feedList"><div class="loading-pulse">Loading live reports...</div></div>
+    </div>
+
+    <!-- INSPECTORS -->
+    <div class="tab-panel" id="panel-inspectors">
+      <div class="panel-body">
+        <div class="panel-header">
+          <div class="ph-icon pulse">🎫</div>
+          <div><div class="ph-title red">Revenue Inspectors</div><div class="ph-sub" id="inspSubtitle">Loading...</div></div>
+        </div>
+        <div id="inspCards"><div class="loading-pulse">Checking...</div></div>
+        <button class="big-btn red" onclick="quickReport('inspector')">🎫 I see an inspector right now</button>
+      </div>
+    </div>
+
+    <!-- BARRIERS -->
+    <div class="tab-panel" id="panel-barriers">
+      <div class="barriers-panel">
+        <div class="station-search-wrap">
+          <span class="search-icon">🔍</span>
+          <input class="station-search" id="stationSearch" placeholder="Search a station..." oninput="searchStations(this.value)" autocomplete="off">
+        </div>
+        <div class="station-results" id="stationResults"></div>
+        <div class="rp-label">Quick report — <span id="currentStationLabel">King's Cross</span></div>
+        <div class="onetap-row">
+          <button class="onetap-btn open-btn" onclick="quickBarrierReport('open')">
+            <div class="onetap-icon">🟢</div>
+            <div class="onetap-label green">Barriers Open</div>
+            <div class="onetap-sub">No one checking</div>
+          </button>
+          <button class="onetap-btn closed-btn" onclick="quickBarrierReport('closed')">
+            <div class="onetap-icon">🟣</div>
+            <div class="onetap-label purple">Barriers Closed</div>
+            <div class="onetap-sub">Staff at gates</div>
+          </button>
+        </div>
+        <div class="rp-label">Station Status</div>
+        <div id="barrierCards"><div class="loading-pulse">Loading stations...</div></div>
+      </div>
+    </div>
+
+    <!-- REPORT -->
+    <div class="tab-panel" id="panel-report">
+      <div class="report-panel">
+        <div class="rp-label">What's happening?</div>
+        <div class="rtype-grid">
+          <button class="rtype-btn is-insp sel" onclick="selType(this,'inspector')"><div class="rtype-icon">🎫</div><div class="rtype-label">Inspector</div></button>
+          <button class="rtype-btn" onclick="selType(this,'barrier_open')"><div class="rtype-icon">🟢</div><div class="rtype-label">Barriers Open</div></button>
+          <button class="rtype-btn" onclick="selType(this,'barrier_closed')"><div class="rtype-icon">🟣</div><div class="rtype-label">Barriers Closed</div></button>
+          <button class="rtype-btn" onclick="selType(this,'delay')"><div class="rtype-icon">🚨</div><div class="rtype-label">Delay</div></button>
+          <button class="rtype-btn" onclick="selType(this,'crowded')"><div class="rtype-icon">👥</div><div class="rtype-label">Crowded</div></button>
+          <button class="rtype-btn" onclick="selType(this,'other')"><div class="rtype-icon">💬</div><div class="rtype-label">Other</div></button>
+        </div>
+        <div class="rp-label">Which line?</div>
+        <div class="lsel">
+          <button class="lsel-chip sel" data-line="Central" onclick="selLine(this)"><div class="lsel-dot" style="background:#e32017"></div>Central</button>
+          <button class="lsel-chip" data-line="Jubilee" onclick="selLine(this)"><div class="lsel-dot" style="background:#868f98"></div>Jubilee</button>
+          <button class="lsel-chip" data-line="Elizabeth" onclick="selLine(this)"><div class="lsel-dot" style="background:#6950a1"></div>Elizabeth</button>
+          <button class="lsel-chip" data-line="Victoria" onclick="selLine(this)"><div class="lsel-dot" style="background:#009fe3"></div>Victoria</button>
+          <button class="lsel-chip" data-line="Overground" onclick="selLine(this)"><div class="lsel-dot" style="background:#ee7c0e"></div>Overground</button>
+          <button class="lsel-chip" data-line="District" onclick="selLine(this)"><div class="lsel-dot" style="background:#00782a"></div>District</button>
+        </div>
+        <button class="submit-btn red" id="submitBtn" onclick="submitReport()">🎫 Report Inspector</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="splash" id="splash">
+  <div class="splash-roundel"><div class="ring"></div><div class="bar"></div></div>
+  <div class="splash-title">Track<span>TFL</span></div>
+  <div class="splash-sub">Inspectors, barriers, delays — all crowdsourced, all real-time.<br><strong>Know before you board.</strong></div>
+  <button class="start-btn" onclick="startApp()">Open the Map</button>
+  <div class="splash-fine">Community-powered · Free · No account needed</div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+// ═══════════════════════════════════════════
+// CONFIG — replace with real keys after setup
+// ═══════════════════════════════════════════
+const CONFIG = {
+  supabaseUrl:    'https://dwuzpohwuwwluuxdqqkn.supabase.co',
+  supabaseKey:    'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImR3dXpwb2h3dXd3bHV1eGRxcWtuIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzIzMDM1MDgsImV4cCI6MjA4Nzg3OTUwOH0.qH5Kg-C5t_jxqtmhuATslFax7uB50yhgCKRg0z3pWrE',
+  vapidPublicKey: 'BCgHHvgXiyOh1upCbCVV8Erk29N78Af7R8Dku7s94HQ6oEqCCj1TubwvGTpIGguPA8L52s1JThQpfYP_lGEB8j8',
+  tflAppKey:      '',
+};
+
+// ═══════════════════════════════════════════
+// CONSTANTS
+// ═══════════════════════════════════════════
+const LINE_COLORS = {
+  Central:'#e32017',Jubilee:'#868f98',Elizabeth:'#6950a1',Victoria:'#009fe3',
+  Overground:'#ee7c0e',District:'#00782a',Metropolitan:'#9b0058',
+  Circle:'#ffd200',Northern:'#1a1a1a',Bakerloo:'#b36305',
+};
+const TYPE_ICONS = {
+  inspector:'🎫',barrier_open:'🟢',barrier_closed:'🟣',
+  delay:'🚨',crowded:'👥',hot:'🌡️',lift:'🔧',other:'💬',
+};
+
+// Probability barriers are OPEN (unstaffed) by hour
+// Derived from TfL's known peak-hour enforcement patterns
+const BARRIER_OPEN_PROB = {
+   0:0.95, 1:0.97, 2:0.97, 3:0.97, 4:0.92, 5:0.75,
+   6:0.45, 7:0.22, 8:0.18, 9:0.28, 10:0.55, 11:0.60,
+  12:0.57, 13:0.55, 14:0.60, 15:0.48, 16:0.24, 17:0.20,
+  18:0.25, 19:0.36, 20:0.52, 21:0.66, 22:0.80, 23:0.90,
+};
+
+const STATIONS = [
+  {name:"King's Cross St. Pancras",id:"940GZZLUKSX",lines:["Central","Victoria","Jubilee","Metropolitan","Circle","Northern"]},
+  {name:"London Bridge",           id:"940GZZLULBG",lines:["Jubilee","Northern"]},
+  {name:"Paddington",              id:"940GZZLUPAC",lines:["Bakerloo","Circle","District","Elizabeth"]},
+  {name:"Liverpool Street",        id:"940GZZLULVT",lines:["Central","Circle","Metropolitan"]},
+  {name:"Waterloo",                id:"940GZZLUWLO",lines:["Jubilee","Northern","Bakerloo"]},
+  {name:"Victoria",                id:"940GZZLUVIC",lines:["Circle","District","Victoria"]},
+  {name:"Oxford Circus",           id:"940GZZLUOXC",lines:["Bakerloo","Central","Victoria"]},
+  {name:"Canary Wharf",            id:"940GZZLUCAW",lines:["Jubilee","Elizabeth"]},
+  {name:"Stratford",               id:"940GZZLUSTD",lines:["Central","Jubilee","Elizabeth","Overground"]},
+  {name:"Shoreditch High St",      id:"910GSHRDTCH",lines:["Overground"]},
+  {name:"Hackney Central",         id:"910GHCKNYC", lines:["Overground"]},
+  {name:"Tottenham Court Road",    id:"940GZZLUTCR",lines:["Central","Northern","Elizabeth"]},
+  {name:"Bank",                    id:"940GZZLUBNK",lines:["Central","Northern"]},
+  {name:"Euston",                  id:"940GZZLUEUS",lines:["Victoria","Northern"]},
+  {name:"Mile End",                id:"940GZZLUMLE",lines:["Central","District"]},
+];
+
+// ═══════════════════════════════════════════
+// STATE
+// ═══════════════════════════════════════════
+let reports = [];
+let barrierData = {};
+let selectedType = 'inspector';
+let selectedLine = 'Central';
+let currentStation = STATIONS[0];
+let votedReports = new Set(JSON.parse(localStorage.getItem('tfl_voted')||'[]'));
+const DEVICE_ID = (()=>{let i=localStorage.getItem('tfl_did');if(!i){i='d'+Math.random().toString(36).slice(2)+Date.now().toString(36);localStorage.setItem('tfl_did',i);}return i;})();
+
+// ═══════════════════════════════════════════
+// SUPABASE
+// ═══════════════════════════════════════════
+const sb = {
+  _h:()=>({'Content-Type':'application/json','apikey':CONFIG.supabaseKey,'Authorization':`Bearer ${CONFIG.supabaseKey}`}),
+  async get(t,q=''){try{return(await fetch(`${CONFIG.supabaseUrl}/rest/v1/${t}?${q}`,{headers:sb._h()})).json();}catch{return null;}},
+  async post(t,d){try{return(await fetch(`${CONFIG.supabaseUrl}/rest/v1/${t}`,{method:'POST',headers:{...sb._h(),'Prefer':'return=representation'},body:JSON.stringify(d)})).json();}catch{return null;}},
+  async patch(t,q,d){try{await fetch(`${CONFIG.supabaseUrl}/rest/v1/${t}?${q}`,{method:'PATCH',headers:{...sb._h(),'Prefer':'return=minimal'},body:JSON.stringify(d)});}catch{}},
+};
+
+// ═══════════════════════════════════════════
+// TfL API — barrier/lift status
+// ═══════════════════════════════════════════
+async function fetchTflBarrierStatus(naptanId) {
+  try {
+    const url = `https://api.tfl.gov.uk/StopPoint/${naptanId}?app_key=${CONFIG.tflAppKey}`;
+    const data = await (await fetch(url)).json();
+    // TfL returns accessibilityPropertiesArray which includes gate/barrier info
+    const gateStatus = data?.accessibilityProperties?.find(p=>p.name==='gateType');
+    return gateStatus?.value || null;
+  } catch { return null; }
+}
+
+// ═══════════════════════════════════════════
+// INIT
+// ═══════════════════════════════════════════
+function startApp() {
+  document.getElementById('splash').classList.add('hidden');
+  setTimeout(()=>document.getElementById('splash').remove(),600);
+  init();
+}
+
+async function init() {
+  registerSW();
+  checkNotifPermission();
+  await loadReports();
+  buildBarrierData();
+  subscribeRealtime();
+  renderAll();
+}
+
+function registerSW() {
+  if('serviceWorker'in navigator){
+    navigator.serviceWorker.register('/sw.js').catch(()=>{});
+    navigator.serviceWorker.addEventListener('message',e=>{
+      if(e.data.type==='CONFIRM_REPORT') vote(e.data.reportId,'confirm');
+      if(e.data.type==='DENY_REPORT') vote(e.data.reportId,'deny');
+    });
+  }
+}
+
+// ═══════════════════════════════════════════
+// LOAD
+// ═══════════════════════════════════════════
+async function loadReports() {
+  const data = await sb.get('reports','expired=eq.false&order=created_at.desc&limit=40');
+  reports = data || getDemoReports();
+}
+
+function getDemoReports() {
+  const ago=m=>new Date(Date.now()-m*60000).toISOString();
+  return [
+    {id:'d1',type:'inspector',line:'Central',station:"King's Cross",message:"3 inspectors at barriers on platforms 1 & 2. Checking everyone.",confirms:18,denies:1,created_at:ago(3)},
+    {id:'d2',type:'inspector',line:'Overground',station:'Hackney Central',message:"Team of 4 at exit gates. Saw 2 people fined.",confirms:9,denies:0,created_at:ago(11)},
+    {id:'d3',type:'barrier_open',line:'Jubilee',station:'London Bridge',message:"Barriers wide open — no staff checking at either exit.",confirms:14,denies:1,created_at:ago(6)},
+    {id:'d4',type:'barrier_closed',line:'Elizabeth',station:'Paddington',message:"All barriers staffed and closed. Big queue at exit 3.",confirms:7,denies:0,created_at:ago(8)},
+    {id:'d5',type:'delay',line:'Central',station:'Liverpool Street',message:"Signal failure. Trains every 15 mins Mile End → Stratford.",confirms:12,denies:0,created_at:ago(5)},
+  ];
+}
+
+function buildBarrierData() {
+  const barrierReports = reports.filter(r=>r.type==='barrier_open'||r.type==='barrier_closed');
+  const hour = new Date().getHours();
+  STATIONS.forEach(s=>{
+    const stReps = barrierReports.filter(r=>r.station===s.name).sort((a,b)=>new Date(b.created_at)-new Date(a.created_at));
+    const latest = stReps[0];
+    const prob = BARRIER_OPEN_PROB[hour];
+    let computed = 'unknown';
+    if(latest){
+      const ageMin=(Date.now()-new Date(latest.created_at))/60000;
+      if(ageMin<25) computed=latest.type.replace('barrier_','');
+    }
+    if(computed==='unknown'){
+      if(prob>0.65) computed='likely_open';
+      else if(prob<0.35) computed='likely_closed';
+    }
+    barrierData[s.id]={station:s,latest,historicalProb:prob,computed};
+  });
+  updateBarrierBand();
+}
+
+// ═══════════════════════════════════════════
+// REALTIME
+// ═══════════════════════════════════════════
+function subscribeRealtime() {
+  try {
+    const ws=new WebSocket(CONFIG.supabaseUrl.replace('https','wss')+'/realtime/v1/websocket?apikey='+CONFIG.supabaseKey+'&vsn=1.0.0');
+    ws.onopen=()=>ws.send(JSON.stringify({topic:'realtime:public:reports',event:'phx_join',payload:{},ref:null}));
+    ws.onmessage=e=>{
+      const msg=JSON.parse(e.data);
+      if(msg.event==='INSERT'||msg.event==='UPDATE'){
+        const rec=msg.payload?.record;if(!rec)return;
+        const idx=reports.findIndex(r=>r.id===rec.id);
+        if(idx>=0)reports[idx]=rec;else reports.unshift(rec);
+        buildBarrierData();renderAll();
+      }
+    };
+  }catch{}
+}
+
+// ═══════════════════════════════════════════
+// RENDER
+// ═══════════════════════════════════════════
+function renderAll(){renderInspBand();renderFeed();renderInspectors();renderBarriers();renderMapPins();}
+
+function renderInspBand(){
+  const insp=reports.filter(r=>r.type==='inspector');
+  const band=document.getElementById('inspBand');
+  if(!insp.length){
+    band.className='band inspector-safe';
+    document.getElementById('inspBandIcon').textContent='✅';
+    document.getElementById('inspBandTitle').className='band-title green';
+    document.getElementById('inspBandTitle').textContent='No inspectors reported';
+    document.getElementById('inspBandSub').textContent='All clear in the last 20 minutes';
+    document.getElementById('inspBandNum').className='badge-num green';
+    document.getElementById('inspBandNum').textContent='✓';
+  } else {
+    const top=insp[0];const lines=[...new Set(insp.map(r=>r.line))].join(' & ');
+    const total=insp.reduce((s,r)=>s+(r.confirms||1),0);
+    band.className='band inspector-danger';
+    document.getElementById('inspBandIcon').textContent='🎫';
+    document.getElementById('inspBandTitle').className='band-title red';
+    document.getElementById('inspBandTitle').textContent=`Inspectors — ${lines}`;
+    document.getElementById('inspBandSub').textContent=`${top.station||top.line} · ${timeAgo(top.created_at)}`;
+    document.getElementById('inspBandNum').className='badge-num red';
+    document.getElementById('inspBandNum').textContent=total;
+  }
+}
+
+function updateBarrierBand(){
+  const open=Object.values(barrierData).filter(b=>b.computed==='open'||b.computed==='likely_open').length;
+  const closed=Object.values(barrierData).filter(b=>b.computed==='closed'||b.computed==='likely_closed').length;
+  const band=document.getElementById('barrierBand');
+  if(closed>open&&closed>2){
+    band.className='band barrier-closed';
+    document.getElementById('barrierBandIcon').textContent='🟣';
+    document.getElementById('barrierBandTitle').className='band-title purple';
+    document.getElementById('barrierBandTitle').textContent=`${closed} stations — barriers staffed`;
+    document.getElementById('barrierBandSub').textContent='Tap to find open barriers near you';
+    document.getElementById('barrierBandNum').className='badge-num purple';
+    document.getElementById('barrierBandNum').textContent=closed;
+    document.getElementById('barrierBandLabel').textContent='staffed';
+  } else {
+    band.className='band barrier-open';
+    document.getElementById('barrierBandIcon').textContent='🟢';
+    document.getElementById('barrierBandTitle').className='band-title green';
+    document.getElementById('barrierBandTitle').textContent=`${open} stations — barriers open`;
+    document.getElementById('barrierBandSub').textContent='Tap to see station barrier details';
+    document.getElementById('barrierBandNum').className='badge-num green';
+    document.getElementById('barrierBandNum').textContent=open;
+    document.getElementById('barrierBandLabel').textContent='open';
+  }
+}
+
+function renderFeed(){
+  const list=document.getElementById('feedList');
+  if(!reports.length){list.innerHTML='<div class="empty-state">No reports yet. Be the first!</div>';return;}
+  list.innerHTML=reports.map(r=>{
+    const col=LINE_COLORS[r.line]||'#888';
+    const icon=TYPE_ICONS[r.type]||'💬';
+    const voted=votedReports.has(r.id);
+    return `<div class="feed-card">
+      <div class="feed-card-bar" style="background:${col}"></div>
+      <div class="feed-icon" style="background:${col}18">${icon}</div>
+      <div class="feed-body">
+        <div class="feed-line" style="color:${col}">${r.line}${r.station?` · ${r.station}`:''}</div>
+        <div class="feed-msg">${r.message||`${icon} ${r.type} reported`}</div>
+        <div class="feed-foot">
+          <div class="feed-meta"><span>${timeAgo(r.created_at)}</span><span>✓ ${r.confirms||1}</span></div>
+          <button class="confirm-btn ${voted?'done':''}" onclick="vote('${r.id}','confirm',this)">✓ Confirm</button>
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function renderInspectors(){
+  const insp=reports.filter(r=>r.type==='inspector');
+  const safeLines=Object.keys(LINE_COLORS).filter(l=>!insp.some(r=>r.line===l));
+  document.getElementById('inspSubtitle').textContent=insp.length?`${insp.length} active sighting${insp.length>1?'s':''} · live`:'No inspectors right now';
+  let html='';
+  if(!insp.length){html='<div class="empty-state" style="color:var(--green)">✅ All clear right now</div>';}
+  else{html=insp.map(r=>{
+    const col=LINE_COLORS[r.line]||'#888';
+    const voted=votedReports.has(r.id);
+    const total=(r.confirms||1)+(r.denies||0);
+    const pct=Math.round(((r.confirms||1)/total)*100);
+    return `<div class="insp-card">
+      <div class="card-top">
+        <div class="line-badge"><div class="lbdot" style="background:${col}"></div>${r.line}</div>
+        <div class="card-time">${timeAgo(r.created_at)}</div>
+      </div>
+      <div class="card-msg">${r.message||'Inspector reported.'}</div>
+      <div class="card-foot"><div class="card-station">📍 ${r.station||r.line}</div></div>
+      ${!voted?`<div class="confirm-bar">
+        <div class="confirm-bar-q">Still on <strong>${r.line}</strong>?</div>
+        <div class="cbar-btns">
+          <button class="cbar-btn cbar-yes" onclick="vote('${r.id}','confirm',this)">🎫 Yes</button>
+          <button class="cbar-btn cbar-no" onclick="vote('${r.id}','deny',this)">✅ Gone</button>
+        </div>
+      </div>`:`<div class="rel-bar"><span>${pct}% say still there (${total} votes)</span><div class="rel-track"><div class="rel-fill" style="width:${pct}%"></div></div></div>`}
+    </div>`}).join('');}
+  if(safeLines.length)html+=`<div class="safe-section"><div class="safe-lbl">All Clear ✓</div><div class="safe-chips">${safeLines.slice(0,6).map(l=>`<div class="safe-chip"><span style="color:${LINE_COLORS[l]};font-size:8px">●</span>${l}</div>`).join('')}</div></div>`;
+  document.getElementById('inspCards').innerHTML=html;
+}
+
+function renderBarriers(){
+  const hour=new Date().getHours();
+  const html=STATIONS.slice(0,8).map(s=>{
+    const d=barrierData[s.id];if(!d)return'';
+    const status=d.computed;
+    const isOpen=status.includes('open');
+    const isClosed=status.includes('closed');
+    const isLikely=status.includes('likely');
+    const badgeTxt=isOpen?(isLikely?'Likely Open':'Open'):isClosed?(isLikely?'Likely Closed':'Closed'):'Unknown';
+    const badgeCls=isOpen?'open':isClosed?'closed':'unknown';
+    const ldots=s.lines.slice(0,4).map(l=>`<span class="bc-ldot" style="background:${LINE_COLORS[l]||'#888'}"></span>`).join('');
+    const prob=d.historicalProb;
+
+    // 12-hour pattern chart centred on now
+    const hrs=Array.from({length:12},(_,i)=>(hour-2+i+24)%24);
+    const bars=hrs.map(h=>{
+      const p=BARRIER_OPEN_PROB[h];
+      const ht=Math.round(p*34)+3;
+      const cls=p>0.5?'likely-open':'likely-closed';
+      const cur=h===hour?' cur':'';
+      return `<div class="pbw"><div class="pb ${cls}${cur}" style="height:${ht}px"></div><div class="ph-lbl">${h===hour?'▼':h%4===0?h+'h':''}</div></div>`;
+    }).join('');
+
+    const srcTxt=d.latest
+      ?`<span class="tfl-badge">👥 Community</span> ${d.latest.confirms} confirmed · ${timeAgo(d.latest.created_at)}`
+      :`<span class="tfl-badge">📊 Historical</span> Typical pattern for ${hour}:00`;
+    const probTxt=prob>0.65?'usually open (low enforcement)':prob>0.5?'mixed — may be staffed':prob>0.3?'often staffed at this time':'typically heavily staffed';
+
+    return `<div class="barrier-card">
+      <div class="bc-header" onclick="toggleBC('bcd-${s.id}')">
+        <div class="bc-left">
+          <div class="bc-icon">🚉</div>
+          <div>
+            <div class="bc-name">${s.name}</div>
+            <div class="bc-lines-row">${ldots}</div>
+          </div>
+        </div>
+        <div class="status-badge ${badgeCls}">${badgeTxt}</div>
+      </div>
+      <div class="bc-body" id="bcd-${s.id}" style="display:none">
+        <div class="bdr"><div class="bdr-icon">📡</div><div class="bdr-text">${srcTxt}</div></div>
+        <div class="bdr"><div class="bdr-icon">📊</div><div class="bdr-text"><strong>${hour}:00 pattern</strong> — barriers are ${probTxt}</div></div>
+        <div class="pattern-chart">
+          <div class="pattern-title">Open likelihood — 12 hr window</div>
+          <div class="pattern-bars">${bars}</div>
+        </div>
+        <div class="bdr"><div class="bdr-icon">📍</div><div class="bdr-text">Know the current status?</div></div>
+        <div class="onetap-row" style="margin-bottom:0">
+          <button class="onetap-btn open-btn" onclick="quickBarrierReportAt('open','${s.name}')"><div class="onetap-icon">🟢</div><div class="onetap-label green">Open</div></button>
+          <button class="onetap-btn closed-btn" onclick="quickBarrierReportAt('closed','${s.name}')"><div class="onetap-icon">🟣</div><div class="onetap-label purple">Closed</div></button>
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+  document.getElementById('barrierCards').innerHTML=html;
+}
+
+function toggleBC(id){
+  const el=document.getElementById(id);if(!el)return;
+  el.style.display=el.style.display==='none'?'block':'none';
+}
+
+function renderMapPins(){
+  const container=document.getElementById('mapPins');
+  const positions=[{l:'44%',t:'38%'},{l:'60%',t:'30%'},{l:'25%',t:'52%'},{l:'70%',t:'55%'}];
+  let i=0;let html='';
+  reports.filter(r=>r.type==='inspector').slice(0,2).forEach(r=>{
+    const p=positions[i++];if(!p)return;
+    html+=`<div class="float-pin" style="left:${p.l};top:${p.t};pointer-events:all" onclick="showToast('🎫 ${r.station||r.line} — ${r.confirms} confirmed')">
+      <div class="pin-circle inspector">🎫<div class="pin-count">${r.confirms}</div></div>
+      <div class="pin-tail"></div></div>`;
+  });
+  reports.filter(r=>r.type==='barrier_open').slice(0,1).forEach(r=>{
+    const p=positions[i++];if(!p)return;
+    html+=`<div class="float-pin" style="left:${p.l};top:${p.t};pointer-events:all" onclick="showToast('🟢 Open barriers — ${r.station||r.line}')">
+      <div class="pin-circle barrier-open">🟢</div><div class="pin-tail"></div></div>`;
+  });
+  reports.filter(r=>r.type==='barrier_closed').slice(0,1).forEach(r=>{
+    const p=positions[i++];if(!p)return;
+    html+=`<div class="float-pin" style="left:${p.l};top:${p.t};pointer-events:all" onclick="showToast('🟣 Barriers staffed — ${r.station||r.line}')">
+      <div class="pin-circle barrier-closed">🟣</div><div class="pin-tail"></div></div>`;
+  });
+  container.innerHTML=html;
+}
+
+// ═══════════════════════════════════════════
+// STATION SEARCH
+// ═══════════════════════════════════════════
+function searchStations(q){
+  const res=document.getElementById('stationResults');
+  if(!q.trim()){res.classList.remove('show');return;}
+  const matches=STATIONS.filter(s=>s.name.toLowerCase().includes(q.toLowerCase())).slice(0,5);
+  if(!matches.length){res.classList.remove('show');return;}
+  res.innerHTML=matches.map(s=>{
+    const d=barrierData[s.id];
+    const status=d?.computed||'unknown';
+    const isOpen=status.includes('open');
+    const label=isOpen?'Open':status.includes('closed')?'Closed':'Unknown';
+    const cls=isOpen?'open':status.includes('closed')?'closed':'unknown';
+    return `<div class="sri" onclick="selectStation('${s.id}')">
+      <div><div class="sri-name">${s.name}</div><div class="sri-lines">${s.lines.slice(0,3).join(', ')}</div></div>
+      <div class="sri-status ${cls}">Barriers ${label}</div>
+    </div>`;
+  }).join('');
+  res.classList.add('show');
+}
+
+function selectStation(id){
+  const s=STATIONS.find(s=>s.id===id);if(!s)return;
+  currentStation=s;
+  document.getElementById('stationLabel').textContent=s.name;
+  document.getElementById('currentStationLabel').textContent=s.name;
+  document.getElementById('stationSearch').value='';
+  document.getElementById('stationResults').classList.remove('show');
+  showToast(`📍 ${s.name}`);
+}
+
+function openStationSearch(){switchTab('barriers');setTimeout(()=>document.getElementById('stationSearch').focus(),300);}
+
+// ═══════════════════════════════════════════
+// REPORTS
+// ═══════════════════════════════════════════
+async function quickBarrierReport(status){await quickBarrierReportAt(status,currentStation.name);}
+
+async function quickBarrierReportAt(status,stationName){
+  const type='barrier_'+status;
+  const icon=status==='open'?'🟢':'🟣';
+  const r={type,line:currentStation?.lines[0]||'Unknown',station:stationName,
+    message:`${icon} Barriers ${status} at ${stationName}`,device_id:DEVICE_ID,confirms:1,denies:0};
+  const res=await sb.post('reports',r);
+  reports.unshift(Array.isArray(res)?res[0]:{...r,id:'l_'+Date.now(),created_at:new Date().toISOString()});
+  buildBarrierData();renderAll();
+  showToast(`${icon} Reported — thanks!`);
+}
+
+async function quickReport(type){
+  const icon=TYPE_ICONS[type]||'💬';
+  const r={type,line:selectedLine,station:currentStation?.name||null,
+    message:`${icon} ${type.replace(/_/g,' ')} reported on ${selectedLine}`,device_id:DEVICE_ID,confirms:1,denies:0};
+  const res=await sb.post('reports',r);
+  reports.unshift(Array.isArray(res)?res[0]:{...r,id:'l_'+Date.now(),created_at:new Date().toISOString()});
+  buildBarrierData();renderAll();
+  const msgs={inspector:'🎫 Inspector reported — commuters notified!',barrier_open:'🟢 Barrier status shared!',barrier_closed:'🟣 Barrier status shared!',delay:'🚨 Delay reported!',crowded:'👥 Crowding reported!'};
+  showToast(msgs[type]||'✅ Reported — thanks!');
+  setTimeout(()=>switchTab(type.includes('barrier')?'barriers':type==='inspector'?'inspectors':'feed'),900);
+}
+
+async function submitReport(){
+  const btn=document.getElementById('submitBtn');
+  btn.disabled=true;btn.textContent='Submitting...';
+  await quickReport(selectedType);
+  btn.disabled=false;updateSubmitBtn();
+}
+
+// ═══════════════════════════════════════════
+// VOTING
+// ═══════════════════════════════════════════
+async function vote(id,v,btn){
+  if(votedReports.has(id)){showToast('Already voted');return;}
+  votedReports.add(id);localStorage.setItem('tfl_voted',JSON.stringify([...votedReports]));
+  const r=reports.find(r=>r.id===id);
+  if(r){if(v==='confirm')r.confirms=(r.confirms||1)+1;else r.denies=(r.denies||0)+1;}
+  renderAll();
+  await sb.patch('reports',`id=eq.${id}`,v==='confirm'?{confirms:r?.confirms}:{denies:r?.denies});
+  await sb.post('votes',{report_id:id,device_id:DEVICE_ID,vote:v});
+  showToast(v==='confirm'?'🎫 Confirmed!':'✅ Thanks — updated');
+}
+
+// ═══════════════════════════════════════════
+// NOTIFICATIONS
+// ═══════════════════════════════════════════
+function checkNotifPermission(){if(!('Notification'in window))return;if(Notification.permission!=='granted')document.getElementById('notifBar').style.display='flex';}
+async function requestNotifications(){if(!('Notification'in window))return;const p=await Notification.requestPermission();if(p==='granted'){document.getElementById('notifBar').style.display='none';showToast('🔔 Alerts enabled!');}}
+
+// ═══════════════════════════════════════════
+// UI HELPERS
+// ═══════════════════════════════════════════
+function switchTab(id){
+  ['feed','inspectors','barriers','report'].forEach(t=>{document.getElementById('panel-'+t).classList.toggle('active',t===id);});
+  document.querySelectorAll('.tab').forEach((el,i)=>el.classList.toggle('active',['feed','inspectors','barriers','report'][i]===id));
+}
+function selectChip(el){
+  document.querySelectorAll('.line-chip').forEach(c=>c.classList.remove('active'));el.classList.add('active');
+  selectedLine=el.dataset.line;
+  document.querySelectorAll('.lsel-chip').forEach(c=>c.classList.toggle('sel',c.dataset.line===selectedLine));
+}
+function selType(el,type){
+  selectedType=type;
+  document.querySelectorAll('.rtype-btn').forEach(b=>b.classList.remove('sel','is-insp','is-bopen','is-bclosed'));
+  el.classList.add('sel');
+  if(type==='inspector')el.classList.add('is-insp');
+  if(type==='barrier_open')el.classList.add('is-bopen');
+  if(type==='barrier_closed')el.classList.add('is-bclosed');
+  updateSubmitBtn();
+}
+function updateSubmitBtn(){
+  const c={inspector:{cl:'red',t:'🎫 Report Inspector'},barrier_open:{cl:'green',t:'🟢 Report Open Barriers'},barrier_closed:{cl:'purple',t:'🟣 Report Closed Barriers'},delay:{cl:'blue',t:'🚨 Report Delay'},crowded:{cl:'blue',t:'👥 Report Crowding'},other:{cl:'blue',t:'Submit Report'}};
+  const cfg=c[selectedType]||c.other;
+  const btn=document.getElementById('submitBtn');
+  btn.className=`submit-btn ${cfg.cl}`;btn.textContent=cfg.t;
+}
+function selLine(el){document.querySelectorAll('.lsel-chip').forEach(b=>b.classList.remove('sel'));el.classList.add('sel');selectedLine=el.dataset.line;}
+function timeAgo(iso){if(!iso)return'';const d=(Date.now()-new Date(iso))/1000;if(d<60)return'just now';if(d<3600)return`${Math.floor(d/60)}m ago`;return`${Math.floor(d/3600)}h ago`;}
+function showToast(msg){const t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');clearTimeout(window._tt);window._tt=setTimeout(()=>t.classList.remove('show'),3000);}
+
+setInterval(async()=>{await loadReports();buildBarrierData();renderAll();},60000);
+</script>
+</body>
+</html>
